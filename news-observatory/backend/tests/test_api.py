@@ -519,6 +519,13 @@ def test_static_export_builds_a_complete_read_only_site(session, tmp_path, monke
                  "metrics/sd_idps.json"):
         assert (tmp_path / "site" / "data" / name).is_file(), name
     assert (tmp_path / "site" / "assets" / "js" / "static.js").is_file()
+    # One release, one version: a cache cannot mix an old module with a new one.
+    import re
+    version = re.search(r'assets/js/main\.js\?v=(\w+)"', index).group(1)
+    assert f'assets/styles.css?v={version}"' in index and f'assets/paper.css?v={version}"' in index
+    for script in (tmp_path / "site" / "assets" / "js").glob("*.js"):
+        for link in re.findall(r'(?:from |import\()"(\./[^"]+)"', script.read_text(encoding="utf-8")):
+            assert link.endswith(f".js?v={version}"), (script.name, link)
 
 
 def test_saudi_page_takes_stories_about_saudi_and_saudi_publishers_local_news(client, session):

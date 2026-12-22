@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -108,6 +109,29 @@ def _pending(s) -> list:
                  entered_by=o.entered_by) for o in rows]
 
 
+def _version_assets(out: str) -> str:
+    """Stamp every script and style address with one version made from their contents.
+
+    A cache in front of the site keeps these files for hours, each on its own
+    clock. Without this, a new main.js can meet an old views.js after a release
+    and the page stays blank."""
+    js = os.path.join(out, "assets", "js")
+    scripts = [os.path.join(js, f) for f in sorted(os.listdir(js)) if f.endswith(".js")]
+    styles = [os.path.join(out, "assets", f) for f in ("styles.css", "paper.css")]
+    digest = hashlib.sha1()
+    for path in scripts + styles:
+        with open(path, "rb") as fh:
+            digest.update(fh.read())
+    version = digest.hexdigest()[:10]
+    for path in scripts:
+        with open(path, encoding="utf-8") as fh:
+            code = fh.read()
+        code = re.sub(r'((?:from |import\()"\./[\w-]+\.js)"', rf'\1?v={version}"', code)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(code)
+    return version
+
+
 def build_site(data: str, out: str) -> None:
     """Frontend + a data folder = a complete static site in `out`."""
     if os.path.isdir(out):
@@ -122,6 +146,7 @@ def build_site(data: str, out: str) -> None:
                         '<meta charset="utf-8">\n  <meta name="albushra-static" content="data/">', 1)
     # Relative asset paths, so the site works under any sub-path (e.g. /repo-name/).
     html = html.replace('href="/', 'href="').replace('src="/', 'src="')
+    html = re.sub(r'(assets/(?:js/main\.js|styles\.css|paper\.css))"', rf'\1?v={_version_assets(out)}"', html)
     with open(index, "w", encoding="utf-8") as fh:
         fh.write(html)
     with open(os.path.join(out, ".nojekyll"), "w") as fh:
