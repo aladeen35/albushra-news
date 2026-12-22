@@ -30,6 +30,14 @@ def detect_language(text: str) -> str:
     return "ar" if arabic >= latin else "en"
 
 
+def story_language(label: str | None, title: str, text: str) -> str:
+    """The feed's own label, except for a story it cannot be right about: a site
+    marked Arabic that also publishes in English (Sudan Tribune, for one)."""
+    if label == "ar" and not _ARABIC_CHAR.search(title) and _LATIN_CHAR.search(title):
+        return "en"
+    return label or detect_language(text)
+
+
 _AR_SUFFIX = r"(?:ي|يه|يين|يون|يا)?"
 
 

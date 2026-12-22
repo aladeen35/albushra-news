@@ -535,5 +535,7 @@
   "home.services": "خدمات اليوم",
   "filter.toggle": "تصفية وترتيب",
   "article.photo": "الصورة: {name}",
-  "article.about_story": "عن هذا الخبر ومصدره"
+  "article.about_story": "عن هذا الخبر ومصدره",
+  "footer.contact": "تواصل معنا",
+  "footer.publisher": "الجهة الناشرة: البشرى للتكنولوجيا."
 }

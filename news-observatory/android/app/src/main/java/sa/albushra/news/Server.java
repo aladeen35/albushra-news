@@ -12,6 +12,7 @@ final class Server {
     private Server() {}
 
     static String get(Context context) {
+        if (BuildConfig.PLAY) return normalise(BuildConfig.SERVER_URL);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String saved = prefs.getString(KEY, "");
         if (saved != null && !saved.isEmpty()) return saved;

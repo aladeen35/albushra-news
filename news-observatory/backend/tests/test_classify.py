@@ -1,4 +1,4 @@
-from app.classify import detect_countries, detect_language, detect_topics
+from app.classify import detect_countries, detect_language, detect_topics, story_language
 from app.dedupe import canonical_url, title_fingerprint
 
 
@@ -37,3 +37,10 @@ def test_same_story_different_outlets_share_fingerprint():
     assert title_fingerprint("UN warns of famine in Sudan - Reuters") == \
         title_fingerprint("Sudan: UN warns of famine | AP News")
     assert title_fingerprint("UN warns of famine in Sudan") != title_fingerprint("UN warns of famine in Yemen")
+
+
+def test_an_english_story_on_an_arabic_site_is_english():
+    assert story_language("ar", "Sudan and Chad trade accusations", "Sudan and Chad trade accusations") == "en"
+    assert story_language("ar", "اتفاق بين FIFA والاتحاد", "") == "ar"
+    assert story_language("fr", "Situation au Soudan", "") == "fr"
+    assert story_language(None, "نزوح جديد", "نزوح جديد") == "ar"
