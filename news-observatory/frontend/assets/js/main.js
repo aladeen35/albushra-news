@@ -1,7 +1,7 @@
 // Router and shell. Hash routes keep the app a static bundle any server can host.
 import { every, h, t, settings, sitePage, applySettings, loadLanguage, api, saveSettings, fmtDateTime } from "./core.js";
 import { setMeta, META, errorState, loading, flag } from "./components.js";
-import { homeView, sectionView, articleView, metricView, searchView, howView, settingsView,
+import { homeView, numbersView, sectionView, articleView, metricView, searchView, howView, settingsView,
   savedView, sourcesView, forYouView } from "./views.js";
 import { icon } from "./icons.js";
 import { adminView } from "./admin.js";
@@ -14,6 +14,7 @@ const NAV = [
   ["#/section/sports", "section.sports", "sports", null],
   ["#/section/arab_world", "section.arab_world", "arab", null],
   ["#/section/islamic_world", "section.islamic_world", "islamic", null],
+  ["#/numbers", "nav.numbers", "chart", null],
 ];
 // The phone tab bar, as in the reference design.
 const TABS = [
@@ -79,8 +80,9 @@ function shell() {
         h("span", { class: "brand-text" }, h("strong", {}, t("app.name")), h("small", {}, t("app.tagline")))),
       search,
       h("nav", { class: "tools", "aria-label": t("nav.tools") },
-        h("a", { href: "#/sources", title: t("nav.sources"), class: "tool" }, icon("sources", 20), h("span", {}, t("nav.sources"))),
-        h("a", { href: "#/saved", title: t("nav.saved"), class: "tool" }, icon("saved", 20), h("span", {}, t("nav.saved"))),
+        h("a", { href: "#/search", title: t("search.label"), class: "tool phone-only" }, icon("search", 20), h("span", {}, t("search.label"))),
+        h("a", { href: "#/sources", title: t("nav.sources"), class: "tool wide-only" }, icon("sources", 20), h("span", {}, t("nav.sources"))),
+        h("a", { href: "#/saved", title: t("nav.saved"), class: "tool wide-only" }, icon("saved", 20), h("span", {}, t("nav.saved"))),
         h("a", { href: "#/settings", title: t("nav.settings"), class: "tool" }, icon("settings", 20), h("span", {}, t("nav.settings"))),
         styleBtn, langBtn)),
       // The newspaper's date line under the masthead (shown in the paper style only).
@@ -117,6 +119,9 @@ function shell() {
       h("a", { href: sitePage("privacy.html") }, t("footer.privacy"))),
     h("p", { class: "footer-rights" }, t("footer.rights", { y: new Date().getFullYear() }))));
   document.title = t("app.name");
+  // Keep the current section in view in the scrolling bar on phones.
+  const bar = document.querySelector(".sections-inner"), here = bar?.querySelector("[aria-current]");
+  if (here) bar.scrollLeft += here.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - here.clientWidth) / 2;
 }
 
 async function render() {
@@ -129,6 +134,7 @@ async function render() {
     let view;
     const [a, b] = parts;
     if (!a) view = homeView(params);
+    else if (a === "numbers") view = numbersView(params);
     else if (a === "section" && b) view = sectionView(params, b);
     else if (a === "article" && b) view = await articleView(b);
     else if (a === "metric" && b) view = await metricView(b);
