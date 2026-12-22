@@ -4,8 +4,8 @@ import { translateButton, translatedPageUrl, targetLanguage } from "./translate.
 import { shareCardButton, storyLink } from "./sharecard.js";
 import { weatherStrip, todayRow } from "./extras.js";
 import { h, t, every, L, settings, sitePage, saveSettings, saved, prefs, api, qs, fmtDate, fmtDateTime, fmtNumber,
-  fmtPeriod, externalLink, langName } from "./core.js";
-import { META, metricCard, articleList, emptyState, errorState, loading, trendChart, typeBadge,
+  fmtPeriod, fmtRelative, externalLink, langName } from "./core.js";
+import { META, metricCard, articleList, emptyState, errorState, loading, trendChart, typeBadge, unreviewedNote,
   countryName, observationFacts, valueBlock, bdi, demoBadge, flag, avatar, countryChip,
   TOPIC_ICONS, leadStory, newsTicker } from "./components.js";
 
@@ -20,25 +20,96 @@ function lazy(promiseFn) {
   return slot;
 }
 
-// --- home ---------------------------------------------------------------
+// --- home: the news first ---------------------------------------------------
+// One band per section, in this order. Every story appears once on the page.
+const BANDS = ["sudan", "palestine", "saudi", "arab_world", "world", "sports"];
+
+// News in the reader's language, or in every language when there is too little.
+async function newsFor(query, enough) {
+  const own = await api(`/api/articles${qs({ content_type: "news", ...query, lang: settings.lang })}`);
+  if (own.items.length >= enough) return own;
+  return api(`/api/articles${qs({ content_type: "news", ...query })}`);
+}
+
+function sectionMark(key, size = 22) {
+  const country = { sudan: "SD", palestine: "PS", saudi: "SA" }[key];
+  return country ? flag(country, { size: "lg" }) : icon({ sports: "sports", arab_world: "arab", islamic_world: "islamic" }[key] || "world", size);
+}
+
 export function homeView(params) {
+  if (params.get("scope")) return numbersView(params); // links shared before the numbers had their own page
+  const ticker = lazy(async () => newsTicker((await newsFor({ per_page: 12, sort: "newest" }, 6)).items));
+  const used = new Set();
+  const take = (items, n) => {
+    const out = items.filter(a => !used.has(a.id)).slice(0, n);
+    out.forEach(a => used.add(a.id));
+    return out;
+  };
+
+  // The front page never leads with sport, and prefers a lead with a picture.
+  const top = (async () => {
+    const { items } = await newsFor({ per_page: 24 }, 6);
+    const serious = items.filter(a => !a.topics.includes("sports"));
+    const lead = serious.slice(0, 5).find(a => a.image_url) || serious[0] || items[0];
+    return { lead: lead ? take([lead], 1)[0] : null, rest: take(serious, 4) };
+  })();
+  top.catch(() => {}); // the slot below shows the error
+  const topNews = lazy(async () => {
+    const { lead, rest } = await top;
+    if (!lead) return emptyState(t("empty.articles"));
+    return h("div", { class: "top-stories" }, leadStory(lead),
+      rest.length ? articleList(rest, { grid: true }) : null);
+  });
+
+  const bands = lazy(async () => {
+    await top.catch(() => {});
+    const lists = await Promise.all(BANDS.map(key => newsFor({ per_page: 16, section: key }, 4).catch(() => ({ items: [] }))));
+    return h("div", { class: "bands" }, BANDS.map((key, i) => {
+      // Sport has its own band.
+      const items = take(lists[i].items.filter(a => key === "sports" || !a.topics.includes("sports")), 5);
+      if (!items.length) return null;
+      const first = items.find(a => a.image_url) || items[0];
+      return h("section", { class: `band band-${key}` },
+        h("div", { class: "band-head" }, h("h2", {}, sectionMark(key), t(`section.${key}`)),
+          h("a", { class: "band-more", href: `#/section/${key}` }, t("home.more"))),
+        articleList([first, ...items.filter(a => a !== first)], { showDescription: false, band: true }));
+    }));
+  });
+
+  const numbers = lazy(async () => {
+    const live = (await api("/api/dashboard?scope=world")).cards.filter(c => c.status === "current").slice(0, 4);
+    if (!live.length) return null;
+    return h("section", { class: "block numbers-teaser" },
+      h("div", { class: "band-head" }, h("h2", {}, icon("chart", 22), t("home.numbers")),
+        h("a", { class: "band-more", href: "#/numbers" }, t("home.numbers.all"))),
+      h("ul", { class: "figures" }, live.map(c => h("li", {}, h("a", { href: `#/metric/${c.metric_id}` },
+        h("span", { class: "figure-value" }, bdi(fmtNumber(c.current.value), "ltr"), " ", h("small", {}, L(c.current.unit))),
+        h("span", { class: "figure-name" }, L(c.name)),
+        // a figure never appears without its kind, period and source
+        h("span", { class: "muted small" }, typeBadge(c.current.number_type), " ", bdi(fmtPeriod(c.current)), " · ", c.current.producer)),
+        c.current.review_status === "pending" ? unreviewedNote(c.current) : null))));
+  });
+
+  const reports = lazy(async () => {
+    const data = await api(`/api/articles${qs({ content_type: "humanitarian_report", per_page: 4, sort: "newest" })}`);
+    if (!data.items.length) return null;
+    return h("section", { class: "block humanitarian" }, h("h2", {}, t("home.humanitarian")),
+      h("p", { class: "muted small" }, t("home.humanitarian.note")), articleList(data.items, { showDescription: false, band: true }));
+  });
+
+  return h("div", { class: "home" }, h("h1", { class: "sr-only" }, t("app.name")), ticker,
+    h("section", { class: "front" }, topNews), bands, numbers, reports,
+    h("section", { class: "block services" }, h("div", { class: "band-head" }, h("h2", {}, icon("sun", 22), t("home.services"))),
+      weatherStrip(), todayRow()));
+}
+
+// --- the world in numbers ---------------------------------------------------
+export function numbersView(params) {
   const scope = params.get("scope") || "world";
-  const scopes = META.scopes;
   const switcher = h("div", { class: "segmented", role: "tablist", "aria-label": t("home.scope") },
-    scopes.map(s => h("a", { role: "tab", href: `#/?scope=${s.key}`, "aria-selected": String(s.key === scope),
+    META.scopes.map(s => h("a", { role: "tab", href: `#/numbers?scope=${s.key}`, "aria-selected": String(s.key === scope),
       class: s.key === scope ? "active" : "" },
       s.countries.length === 1 ? flag(s.countries[0]) : icon("world", 16), L(s.name))));
-
-  const header = h("div", { class: "home-head" },
-    h("div", {},
-      h("h1", {}, t("home.title")),
-      h("p", { class: "muted" }, t("home.lede"))),
-    h("div", { class: "updated" },
-      h("span", { class: "muted small" }, t("home.updated")), " ",
-      h("strong", {}, META.last_updated ? bdi(fmtDateTime(META.last_updated)) : t("home.never")),
-      h("div", { class: "muted small" }, t("home.cadence.every", { every: every(META.refresh_minutes?.news) }))),
-    switcher);
-
   const dashboard = api(`/api/dashboard${qs({ scope })}`);
   dashboard.catch(() => {}); // each consumer renders its own error
   const cards = lazy(async () => {
@@ -46,7 +117,7 @@ export function homeView(params) {
     if (!data.cards.length) return emptyState(t("empty.metrics"));
     // Indicators with a current value get a full card. Those without one are
     // listed compactly, each still saying plainly that no recent verified
-    // data is available, so the front page is not a wall of empty cards.
+    // data is available, so the page is not a wall of empty cards.
     const live = data.cards.filter(c => c.status === "current");
     const waiting = data.cards.filter(c => c.status !== "current");
     return h("div", {},
@@ -58,34 +129,8 @@ export function homeView(params) {
           h("span", { class: "muted small" }, t("metric.no_recent")),
           externalLink(c.primary_source_url, c.primary_producer))))) : null);
   });
-
-  // The front page leads in the reader's language when there is enough news
-  // in it, and never leads with sport.
-  const sectionKey = scope === "world" ? null : scope;
-  const news = (async () => {
-    const own = await api(`/api/articles${qs({ content_type: "news", per_page: 12, lang: settings.lang,
-      section: sectionKey })}`);
-    if (own.items.length >= 6) return own;
-    return api(`/api/articles${qs({ content_type: "news", per_page: 12, section: sectionKey })}`);
-  })();
-  news.catch(() => {});
-  const topNews = lazy(async () => {
-    const data = await news;
-    if (!data.items.length) return emptyState(t("empty.articles"));
-    const leadIndex = Math.max(0, data.items.findIndex(a => !a.topics.includes("sports")));
-    const lead = data.items[leadIndex];
-    const rest = data.items.filter((_, i) => i !== leadIndex).slice(0, 8);
-    return h("div", { class: "top-stories" }, leadStory(lead),
-      rest.length ? articleList(rest, { showDescription: false, grid: true }) : null);
-  });
-  const ticker = lazy(async () => {
-    const data = await api(`/api/articles${qs({ content_type: "news", per_page: 12, sort: "newest" })}`);
-    return newsTicker(data.items);
-  });
-
   const trends = lazy(async () => {
-    const data = await dashboard;
-    const withSeries = data.cards.filter(c => c.status === "current");
+    const withSeries = (await dashboard).cards.filter(c => c.status === "current");
     const details = await Promise.all(withSeries.map(c => api(`/api/metrics/${c.metric_id}`)));
     const charts = details.filter(d => d.series.length >= 2);
     if (!charts.length) return emptyState(t("empty.trends"));
@@ -93,36 +138,19 @@ export function homeView(params) {
       h("h3", { class: "card-title" }, h("a", { href: `#/metric/${d.card.metric_id}` }, L(d.card.name))),
       trendChart(d.series, { height: 130, label: L(d.card.name) }))));
   });
-
-  const humanitarian = lazy(async () => {
-    const data = await api(`/api/articles${qs({ content_type: "humanitarian_report", per_page: 6,
-      sort: "newest", section: scope === "world" ? null : scope })}`);
-    return articleList(data.items);
-  });
-
-  const quick = h("div", { class: "quick" },
-    h("a", { class: "quick-link", href: "#/section/sudan" }, flag("SD", { size: "lg" }), t("section.sudan")),
-    h("a", { class: "quick-link", href: "#/section/palestine" }, flag("PS", { size: "lg" }), t("section.palestine")),
-    h("a", { class: "quick-link", href: "#/section/saudi" }, flag("SA", { size: "lg" }), t("section.saudi")),
-    h("a", { class: "quick-link", href: "#/section/sports" }, icon("sports", 24), t("section.sports")),
-    h("a", { class: "quick-link", href: "#/foryou" }, icon("foryou", 24), t("nav.foryou")));
-
-  return h("div", { class: "home" }, ticker, weatherStrip(), todayRow(), header,
-    h("section", { class: "block numbers" }, h("h2", {}, t("home.numbers")), cards),
-    h("p", { class: "small muted how-link" }, h("a", { href: "#/how" }, t("how.link"))),
-    h("div", { class: "columns" },
-      h("div", {}, section("home.top", topNews), section("home.quick", quick)),
-      h("div", {},
-        section("home.trends", trends),
-        h("section", { class: "block humanitarian" }, h("h2", {}, t("home.humanitarian")),
-          h("p", { class: "muted small" }, t("home.humanitarian.note")), humanitarian))));
+  return h("div", { class: "numbers-page" },
+    h("h1", { class: "page-title" }, icon("chart", 28), t("home.title")),
+    h("p", { class: "muted" }, t("home.lede"), " ", h("a", { href: "#/how" }, t("how.link"))),
+    h("p", { class: "muted small" }, t("home.updated"), " ",
+      META.last_updated ? bdi(fmtDateTime(META.last_updated)) : t("home.never")),
+    switcher, h("section", { class: "block numbers" }, cards), section("home.trends", trends));
 }
 
 // --- sections & search filters --------------------------------------------
 const SECTION_TITLES = { world: "section.world", palestine: "section.palestine", saudi: "section.saudi", sudan: "section.sudan",
   arab_world: "section.arab_world", islamic_world: "section.islamic_world" };
 
-function filterBar(params, base) {
+function filterBar(params, base, lang) {
   const field = (name, label, control) => h("label", { class: "filter" }, h("span", {}, label), control);
   const select = (name, options, value) => h("select", { name },
     options.map(([v, label]) => h("option", { value: v, selected: v === (value || "") }, label)));
@@ -130,7 +158,7 @@ function filterBar(params, base) {
   const form = h("form", { class: "filters", role: "search" },
     field("q", t("filter.q"), h("input", { name: "q", type: "search", value: params.get("q") || "",
       maxlength: 200, placeholder: t("filter.q.placeholder") })),
-    field("lang", t("filter.lang"), select("lang", [["", t("filter.any")], ["ar", langName("ar")], ["en", langName("en")]], params.get("lang"))),
+    field("lang", t("filter.lang"), select("lang", [["all", t("filter.any")], ["ar", langName("ar")], ["en", langName("en")]], lang)),
     field("country", t("filter.country"), select("country", [["", t("filter.any")], ...countries.map(c => [c, countryName(c)])], params.get("country"))),
     field("topic", t("filter.topic"), select("topic", [["", t("filter.any")], ...META.topics.map(x => [x, t(`topic.${x}`)])], params.get("topic"))),
     field("content_type", t("filter.ctype"), select("content_type", [["", t("filter.any")], ...META.content_types.map(x => [x, t(`ctype.${x}`)])], params.get("content_type"))),
@@ -144,7 +172,18 @@ function filterBar(params, base) {
     for (const [k, v] of new FormData(form)) if (v) p.set(k, v);
     location.hash = `${base}?${p}`;
   });
-  return form;
+  // Folded away so the news comes first; open while a filter is in use.
+  const inUse = ["q", "country", "topic", "content_type", "hours", "source", "sort"].some(k => params.get(k));
+  return h("details", { class: "filter-box", open: inUse || null },
+    h("summary", {}, icon("filter", 18), t("filter.toggle")), form);
+}
+
+// The reader's language or all of them, one tap away.
+function languageSwitch(params, base, lang) {
+  const link = (value, label) => { const p = new URLSearchParams(params); p.set("lang", value); p.delete("page");
+    return h("a", { href: `${base}?${p}`, class: lang === value ? "active" : "", "aria-current": lang === value ? "true" : null }, label); };
+  return h("div", { class: "segmented", role: "group", "aria-label": t("filter.lang") },
+    link(settings.lang, langName(settings.lang)), link("all", t("filter.any_lang")));
 }
 
 function pager(data, params, base) {
@@ -159,6 +198,7 @@ function pager(data, params, base) {
 
 export function sectionView(params, key) {
   const base = `#/section/${key}`;
+  const lang = params.get("lang") || settings.lang;
   const region = META.region_lists.find(r => r.key === key);
   const scope = META.scopes.find(s => s.key === key);
   const title = SECTION_TITLES[key] ? t(SECTION_TITLES[key]) : scope ? L(scope.name) : key;
@@ -169,16 +209,17 @@ export function sectionView(params, key) {
         region.reference_url ? h("p", { class: "small" }, externalLink(region.reference_url, t("section.reference"))) : null)
     : h("p", { class: "muted small" }, t(`section.${key}.note`) !== `section.${key}.note` ? t(`section.${key}.note`) : "");
   const list = lazy(async () => {
-    const p = Object.fromEntries(params);
-    const data = await api(`/api/articles${qs({ ...p, section: key })}`);
-    return h("div", {}, h("p", { class: "muted small" }, t("results.count", { n: data.total })),
-      articleList(data.items), pager(data, params, base));
+    const p = { ...Object.fromEntries(params), section: key, lang: lang === "all" ? "" : lang };
+    const data = await api(`/api/articles${qs(p)}`);
+    const first = data.page === 1 && data.items[0]?.image_url ? data.items[0] : null;
+    return h("div", {}, first ? leadStory(first, { kicker: null }) : null,
+      articleList(first ? data.items.slice(1) : data.items, { grid: true }), pager(data, params, base),
+      h("p", { class: "muted small results-count" }, t("results.count", { n: data.total })));
   });
-  const mark = key === "sports" ? icon("sports", 28) : key === "world" ? icon("world", 28)
-    : key === "saudi" ? flag("SA", { size: "lg" }) : key === "arab_world" ? icon("arab", 28) : key === "islamic_world" ? icon("islamic", 28)
-    : scope?.countries?.length === 1 ? flag(scope.countries[0], { size: "lg" }) : null;
+  const mark = sectionMark(key, 28);
   const flags = region ? h("div", { class: "flag-strip", "aria-hidden": "true" }, region.countries.map(c => flag(c))) : null;
-  return h("div", {}, h("h1", { class: "page-title" }, mark, title), flags, note, filterBar(params, base), list);
+  return h("div", {}, h("h1", { class: "page-title" }, mark, title), note, flags,
+    h("div", { class: "section-tools" }, languageSwitch(params, base, lang), filterBar(params, base, lang)), list);
 }
 
 // --- article ----------------------------------------------------------------
@@ -218,6 +259,11 @@ export async function articleView(id) {
     h("div", { class: "article-meta" }, a.content_type !== "news" ? h("span", { class: "badge ctype" }, t(`ctype.${a.content_type}`)) : null,
       a.is_demo ? demoBadge() : null),
     title,
+    h("div", { class: "article-meta byline" }, avatar(a.publisher.name), h("span", { class: "publisher" }, bdi(a.publisher.name || "—")),
+      flag(a.publisher.country), h("span", { class: "dot", "aria-hidden": "true" }, "·"),
+      h("time", { datetime: a.published_at, title: fmtDateTime(a.published_at) }, fmtRelative(a.published_at))),
+    a.image_url ? h("figure", { class: "article-photo" }, h("img", { src: a.image_url, alt: "", referrerpolicy: "no-referrer",
+      onerror: e => e.target.closest("figure").remove() }), h("figcaption", { class: "muted small" }, t("article.photo", { name: a.publisher.name || "—" }))) : null,
     lede,
     h("p", { class: "muted small" }, t("article.summary_note")),
     h("div", { class: "actions" },
@@ -226,10 +272,10 @@ export async function articleView(id) {
       h("a", { class: "btn ghost", href: translatedPageUrl(a.url, targetLanguage(a.language)), target: "_blank",
         rel: "noopener noreferrer" }, t(`translate.page_${targetLanguage(a.language)}`), " ↗"),
       shareCardButton(a, { compact: false }), saveBtn, shareBtn),
-    facts,
+    h("details", { class: "definition" }, h("summary", {}, t("article.about_story")), facts),
     data.source?.license_note ? h("p", { class: "muted small" }, t("article.terms"), " ", data.source.license_note) : null,
-    data.same_story.length ? section("article.same_story", articleList(data.same_story, { showDescription: false })) : null,
-    data.related.length ? section("article.related", articleList(data.related, { showDescription: false })) : null);
+    data.same_story.length ? section("article.same_story", articleList(data.same_story, { showDescription: false, band: true })) : null,
+    data.related.length ? section("article.related", articleList(data.related, { showDescription: false, band: true })) : null);
 }
 
 // --- metric -------------------------------------------------------------
@@ -247,7 +293,7 @@ export async function metricView(id) {
     h("td", { class: "small" }, o.superseded ? t("history.superseded") : "",
       o.correction_note ? h("div", {}, t("history.correction"), " ", o.correction_note) : null)));
   return h("div", { class: "metric-page" },
-    h("p", {}, h("a", { href: `#/?scope=${c.scope}` }, "← ", t("nav.back_dashboard"))),
+    h("p", {}, h("a", { href: `#/numbers?scope=${c.scope}` }, "← ", t("nav.back_dashboard"))),
     metricCard(c),
     c.status === "stale" && shown ? section("metric.last_known",
       h("p", { class: "muted" }, t("metric.last_known.note")), valueBlock(shown, false), observationFacts(shown, c)) : null,

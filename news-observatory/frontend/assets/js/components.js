@@ -151,6 +151,13 @@ function saveButton(a) {
   return btn;
 }
 
+// A publisher's picture that no longer loads leaves no empty frame behind.
+function dropPhoto(e) {
+  const frame = e.target.parentElement;
+  frame.parentElement?.classList.remove("has-image");
+  frame.remove();
+}
+
 export function articleItem(a, { showDescription = true } = {}) {
   const dir = a.language === "ar" ? "rtl" : a.language === "en" ? "ltr" : "auto";
   const topic = a.topics.find(x => TOPIC_ICONS[x]);
@@ -160,7 +167,7 @@ export function articleItem(a, { showDescription = true } = {}) {
   const targets = [{ el: titleLink, block: title }, ...(desc ? [{ el: desc, block: desc }] : [])];
   return h("li", { class: `article card-article ${a.content_type}${a.image_url ? " has-image" : ""}` },
     a.image_url ? h("a", { class: "thumb", href: `#/article/${a.id}`, tabindex: "-1", "aria-hidden": "true" },
-      h("img", { src: a.image_url, alt: "", loading: "lazy", referrerpolicy: "no-referrer" })) : null,
+      h("img", { src: a.image_url, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onerror: dropPhoto })) : null,
     h("div", { class: "article-body" },
       h("div", { class: "article-meta" },
         avatar(a.publisher.name),
@@ -168,7 +175,7 @@ export function articleItem(a, { showDescription = true } = {}) {
         flag(a.publisher.country),
         h("span", { class: "dot", "aria-hidden": "true" }, "·"),
         h("time", { datetime: a.published_at, title: fmtDateTime(a.published_at) }, fmtRelative(a.published_at)),
-        h("span", { class: "lang-tag", title: t("article.language") }, langName(a.language)),
+        a.language !== settings.lang ? h("span", { class: "lang-tag", title: t("article.language") }, langName(a.language)) : null,
         a.content_type !== "news" ? h("span", { class: "badge ctype" }, icon("report", 13), t(`ctype.${a.content_type}`)) : null,
         a.is_demo ? demoBadge() : null),
       title,
@@ -178,14 +185,14 @@ export function articleItem(a, { showDescription = true } = {}) {
         a.event_countries.slice(0, 3).map(countryChip),
         a.other_publishers ? h("span", { class: "muted small" }, t("article.others", { n: a.other_publishers })) : null,
         h("span", { class: "spacer" }),
-        externalLink(a.url, t("article.original")),
-        translateButton(a.language, targets, { compact: true }),
+        h("span", { class: "foot-source" }, externalLink(a.url, t("article.original"))),
+        a.language !== settings.lang ? translateButton(a.language, targets, { compact: true }) : null,
         shareCardButton(a),
         saveButton(a))));
 }
 
 // The day's lead: the highest-ranked story, given the width a front page gives it.
-export function leadStory(a) {
+export function leadStory(a, { kicker = "home.lead" } = {}) {
   const dir = a.language === "ar" ? "rtl" : a.language === "en" ? "ltr" : "auto";
   const titleLink = h("a", { href: `#/article/${a.id}` }, a.title);
   const title = h("h2", { class: "lead-title", lang: a.language, dir }, titleLink);
@@ -193,9 +200,9 @@ export function leadStory(a) {
   const targets = [{ el: titleLink, block: title }, ...(desc ? [{ el: desc, block: desc }] : [])];
   return h("article", { class: `lead-story${a.image_url ? " has-image" : ""}` },
     a.image_url ? h("a", { class: "lead-thumb", href: `#/article/${a.id}`, tabindex: "-1", "aria-hidden": "true" },
-      h("img", { src: a.image_url, alt: "", referrerpolicy: "no-referrer" })) : null,
+      h("img", { src: a.image_url, alt: "", referrerpolicy: "no-referrer", onerror: dropPhoto })) : null,
     h("div", { class: "lead-body" },
-      h("span", { class: "kicker" }, t("home.lead")),
+      kicker ? h("span", { class: "kicker" }, t(kicker)) : null,
       title,
       desc,
       h("div", { class: "article-meta" }, avatar(a.publisher.name), h("span", { class: "publisher" }, bdi(a.publisher.name)),
@@ -204,7 +211,8 @@ export function leadStory(a) {
         a.other_publishers ? h("span", { class: "muted" }, ` · ${t("article.others", { n: a.other_publishers })}`) : null,
         a.is_demo ? demoBadge() : null),
       h("div", { class: "actions" }, h("a", { class: "btn", href: `#/article/${a.id}` }, t("home.lead.read")),
-        externalLink(a.url, t("article.open_original")), translateButton(a.language, targets),
+        externalLink(a.url, t("article.open_original")),
+        a.language !== settings.lang ? translateButton(a.language, targets) : null,
         shareCardButton(a, { compact: false }))));
 }
 
@@ -224,7 +232,7 @@ export function newsTicker(items) {
 
 export function articleList(items, opts) {
   if (!items.length) return emptyState(t("empty.articles"));
-  return h("ul", { class: `articles${opts?.grid ? " grid-articles" : ""}` }, items.map(a => articleItem(a, opts)));
+  return h("ul", { class: `articles${opts?.grid ? " grid-articles" : ""}${opts?.band ? " band-articles" : ""}` }, items.map(a => articleItem(a, opts)));
 }
 
 export function emptyState(text) { return h("p", { class: "empty" }, text); }

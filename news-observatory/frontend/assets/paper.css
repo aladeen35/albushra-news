@@ -22,13 +22,13 @@
 
 /* --- paper and ink --- */
 :root[data-style="paper"] {
-  --paper: #efe8d8;
+  --paper: #f8f4ea;
   --ink: #1d1b17;
-  --ink-soft: #4a463d;
+  --ink-soft: #46423a;
   --rule: rgba(29, 27, 23, .28);
   --bg: var(--paper);
-  --surface: #f5efe2;
-  --surface-2: #e7dfcc;
+  --surface: #fffdf7;
+  --surface-2: #efe8d8;
   --border: var(--rule);
   --text: var(--ink);
   --muted: #5d574b;
@@ -271,3 +271,48 @@
 
 :root[data-style="paper"] .mag { border-radius: 0; }
 :root[data-style="paper"] .rates-table th { background: none; }
+
+/* --- news first (see the end of styles.css) ------------------------------- */
+/* Rakkas stays for the masthead and the section names; headlines are set in
+   the text face, which reads faster at length. */
+:root[data-style="paper"] .lead-title, :root[data-style="paper"] .article-title, :root[data-style="paper"] .card-title,
+:root[data-style="paper"] .article-page h1 { font-family: var(--font); font-weight: 700; }
+:root[data-style="paper"] .lead-title { font-size: 2.35rem; line-height: 1.2; }
+:root[data-style="paper"] .article-title { font-size: 1.3rem; line-height: 1.3; }
+:root[data-style="paper"] .lead-thumb, :root[data-style="paper"] .thumb { padding: 0; border: 0; background: var(--surface-2); }
+:root[data-style="paper"] .band-head { border-block-end: 0; border-block-start: 3px solid var(--ink); padding-block: 6px 0; margin-block-end: 10px; }
+:root[data-style="paper"] .band-head h2 { font-size: 1.6rem; }
+:root[data-style="paper"] .band-more { color: var(--coral); }
+:root[data-style="paper"] ul.band-articles .thumb, :root[data-style="paper"] .article-photo img, :root[data-style="paper"] .figures a,
+:root[data-style="paper"] .filter-box summary { border-radius: 0; }
+:root[data-style="paper"] ul.band-articles { gap: 0; }
+:root[data-style="paper"] ul.band-articles .card-article { padding-block: 12px; }
+:root[data-style="paper"] ul.band-articles .thumb { margin: 0; }
+:root[data-style="paper"] ul.band-articles .article-body { padding: 0; }
+:root[data-style="paper"] ul.band-articles .article-title { font-size: 1.2rem; }
+:root[data-style="paper"] .figure-value { font-family: var(--font); font-weight: 700; font-size: 2rem; }
+:root[data-style="paper"] .filter-box summary { border-color: var(--ink); background: transparent; }
+@media (min-width: 861px) {
+  :root[data-style="paper"] .band ul.band-articles { gap: 0 28px; }
+  :root[data-style="paper"] .band ul.articles:not(.grid-articles).band-articles > li:first-child .thumb { margin-block: 0 8px; }
+  :root[data-style="paper"] .band ul.band-articles > li:first-child { border-block-end: 0; }
+  :root[data-style="paper"] .band ul.band-articles > li:first-child .article-title { font-size: 1.75rem; }
+}
+@media (max-width: 860px) {
+  :root[data-style="paper"] .bar { grid-template-columns: minmax(0, 1fr) auto; padding-block: 8px 6px; }
+  :root[data-style="paper"] .brand { grid-column: 1; grid-row: 1; justify-self: start; }
+  :root[data-style="paper"] .tools { grid-column: 2; grid-row: 1; gap: 0; }
+  :root[data-style="paper"] .brandbar .brand-text strong { font-size: 1.9rem; }
+  :root[data-style="paper"][lang="en"] .brandbar .brand-text strong { font-size: 1.45rem; }
+  :root[data-style="paper"].scrolled .tools { display: flex; }
+  :root[data-style="paper"] .dateline { display: none; }
+  :root[data-style="paper"] .lang-switch { padding-inline: 10px; min-height: 40px; border: 0; }
+  :root[data-style="paper"] .static-banner { font-size: .78rem; padding-block: 4px; }
+  :root[data-style="paper"] .lead-title { font-size: 1.75rem; }
+  :root[data-style="paper"] .lead-body { padding: 0; }
+  :root[data-style="paper"] ul.grid-articles .article-body { padding: 12px 0; }
+  :root[data-style="paper"] ul.grid-articles .card-article.has-image { column-gap: 12px; }
+  :root[data-style="paper"] ul.grid-articles .card-article.has-image .thumb { margin: 14px 0; border-radius: 0; }
+  :root[data-style="paper"] .article-page h1 { font-size: 1.8rem; }
+}
+:root[data-style="paper"] ul.articles:not(.grid-articles).band-articles .card-article.has-image .thumb { border-radius: 0; }
