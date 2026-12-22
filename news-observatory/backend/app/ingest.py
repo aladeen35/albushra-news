@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .classify import detect_countries, detect_language, detect_topics
+from .classify import detect_countries, detect_topics, story_language
 from .config import get_settings
 from .db import as_utc, utcnow
 from .dedupe import canonical_url, title_fingerprint
@@ -51,7 +51,7 @@ def store_article(session: Session, item: NormalizedArticle, source: Source | No
         publisher_url=item.publisher_url,
         publisher_country=(item.publisher_country or (source.country if source else None) or None),
         source_id=source.id if source else None, provider=item.provider,
-        language=(item.language or detect_language(text))[:8],
+        language=story_language(item.language, item.title, text)[:8],
         published_at=item.published_at, fetched_at=utcnow(),
         content_type=item.content_type if item.content_type else "news",
         # Stored always; shown only while the source's "show images" switch is on.

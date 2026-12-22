@@ -3,15 +3,19 @@ plugins {
 }
 
 // The server the app opens. Set at build time (-PserverUrl=https://...), and
-// changeable later from inside the app. Defaults to the site on GitHub Pages;
+// changeable later from inside the app. Defaults to the public site;
 // an empty value means "ask on first launch".
-def serverUrl = (project.findProperty('serverUrl') ?: 'https://aladeen35.github.io/albushra-news/').toString().trim()
+def serverUrl = (project.findProperty('serverUrl') ?: 'https://news.albushra.app/').toString().trim()
 def versionNameProp = (project.findProperty('appVersionName') ?: '1.0.0').toString()
 def versionCodeProp = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
+
+// -Pplay=true: the Google Play edition. It always opens the built-in address.
+def play = (project.findProperty('play') ?: 'false').toString().toBoolean()
 
 android {
     namespace 'sa.albushra.news'
     compileSdk 36
+    buildToolsVersion '36.0.0'
 
     defaultConfig {
         // Distinct from the Quran app (sa.mushaf.albushra): both install side by side.
@@ -20,6 +24,7 @@ android {
         targetSdk 36
         versionCode versionCodeProp
         versionName versionNameProp
+        buildConfigField 'boolean', 'PLAY', "${play}"
         buildConfigField 'String', 'SERVER_URL', "\"${serverUrl.replace('"', '')}\""
     }
 

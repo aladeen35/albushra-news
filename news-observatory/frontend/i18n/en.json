@@ -533,7 +533,9 @@
   "home.more": "More",
   "home.numbers.all": "All figures",
   "home.services": "Today's services",
-  "filter.toggle": "Filter and sort",
+  "filter.toggle": "Filter",
   "article.photo": "Photo: {name}",
-  "article.about_story": "About this story and its source"
+  "article.about_story": "About this story and its source",
+  "footer.contact": "Contact us",
+  "footer.publisher": "Published by Al-Bushra Technology."
 }

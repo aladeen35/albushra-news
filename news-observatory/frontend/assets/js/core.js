@@ -24,12 +24,17 @@ function append(el, children) {
 
 export function safeUrl(u) {
   if (typeof u !== "string") return null;
-  if (u.startsWith("#") || u.startsWith("/")) return u;
+  if (u.startsWith("#") || u.startsWith("/") || u === `mailto:${CONTACT}`) return u;
   try {
     const p = new URL(u);
     return p.protocol === "https:" || p.protocol === "http:" ? p.href : null;
   } catch { return null; }
 }
+
+// The Google Play edition of the Android app: no newsroom tools and no links to
+// downloads outside the store.
+export const PLAY = /AlBushraApp\/\S+ \(Play\)/.test(navigator.userAgent);
+export const CONTACT = "aladeen35@gmail.com"; // the address on the privacy page
 
 // A static page served next to index.html (about.html, privacy.html), as an
 // absolute same-site URL so safeUrl accepts it; opens in the reader's language.

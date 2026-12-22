@@ -54,7 +54,9 @@ public class MainActivity extends Activity {
             error.setVisibility(View.GONE);
             web.reload();
         });
-        findViewById(R.id.change_server).setOnClickListener(v -> openSetup());
+        View change = findViewById(R.id.change_server);
+        if (BuildConfig.PLAY) change.setVisibility(View.GONE);
+        else change.setOnClickListener(v -> openSetup());
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -63,7 +65,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString() + " AlBushraApp/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(s.getUserAgentString() + " AlBushraApp/" + BuildConfig.VERSION_NAME
+                + (BuildConfig.PLAY ? " (Play)" : ""));
 
         // Lets the web app's settings page offer "change server" inside the app.
         web.addJavascriptInterface(new Bridge(), "AlBushraApp");
@@ -85,6 +88,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 refresh.setRefreshing(false);
+                // The hub adds a menu to its own store on every site; it has no place in the Play edition.
+                if (BuildConfig.PLAY) view.evaluateJavascript(
+                        "(function(){var e=document.getElementById('albushra-home');if(e)e.remove();})()", null);
             }
 
             @Override
@@ -128,7 +134,7 @@ public class MainActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface
         public void openServerSettings() {
-            runOnUiThread(MainActivity.this::openSetup);
+            if (!BuildConfig.PLAY) runOnUiThread(MainActivity.this::openSetup);
         }
 
         @JavascriptInterface

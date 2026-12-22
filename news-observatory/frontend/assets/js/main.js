@@ -1,5 +1,5 @@
 // Router and shell. Hash routes keep the app a static bundle any server can host.
-import { every, h, t, settings, sitePage, applySettings, loadLanguage, api, saveSettings, fmtDateTime } from "./core.js";
+import { PLAY, CONTACT, every, h, t, settings, sitePage, applySettings, loadLanguage, api, saveSettings, fmtDateTime } from "./core.js";
 import { setMeta, META, errorState, loading, flag } from "./components.js";
 import { homeView, numbersView, sectionView, articleView, metricView, searchView, howView, settingsView,
   savedView, sourcesView, forYouView } from "./views.js";
@@ -113,10 +113,12 @@ function shell() {
           h("li", {}, h("a", { href: "#/sources" }, t("nav.sources"))),
           h("li", {}, h("a", { href: "#/saved" }, t("nav.saved"))),
           h("li", {}, h("a", { href: "#/settings" }, t("nav.settings"))),
-          h("li", {}, h("a", { href: "#/admin" }, icon("admin", 14), " ", t("nav.admin")))))),
+          PLAY ? null : h("li", {}, h("a", { href: "#/admin" }, icon("admin", 14), " ", t("nav.admin")))))),
     h("nav", { class: "footer-legal", "aria-label": t("footer.legal") },
-      h("a", { href: sitePage("about.html") }, t("footer.about_dev")),
-      h("a", { href: sitePage("privacy.html") }, t("footer.privacy"))),
+      PLAY ? null : h("a", { href: sitePage("about.html") }, t("footer.about_dev")),
+      h("a", { href: sitePage("privacy.html") }, t("footer.privacy")),
+      h("a", { href: `mailto:${CONTACT}` }, t("footer.contact"))),
+    h("p", { class: "small" }, t("footer.publisher"), " ", h("bdi", { dir: "ltr" }, CONTACT)),
     h("p", { class: "footer-rights" }, t("footer.rights", { y: new Date().getFullYear() }))));
   document.title = t("app.name");
   // Keep the current section in view in the scrolling bar on phones.
