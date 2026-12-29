@@ -3,7 +3,7 @@
 | البند | القيمة |
 |---|---|
 | اسم الحزمة | `sa.albushra.news` (لا يتغير بعد أول رفع) |
-| الإصدار | 1.1.0 (versionCode 10) |
+| الإصدار | 1.1.1 (versionCode 11): الأيقونة الجديدة |
 | أندرويد | من 7.0 (API 24)، والهدف أندرويد 16 (API 36) |
 | الفئة | News & Magazines |
 
@@ -32,4 +32,4 @@
 - الإصدار الجديد يلزم فقط عند تغيير الأيقونة أو الاسم أو شيفرة أندرويد. عندها يُرفع `versionCode` ويُوقَّع بالمفتاح نفسه.
 
 ## البناء (للمطوّر)
-`gradle bundleRelease -Pplay=true -PappVersionName=1.1.0 -PappVersionCode=10` مع متغيرات `NEWS_KEYSTORE_PATH` و`NEWS_STORE_PASSWORD` و`NEWS_KEY_ALIAS` و`NEWS_KEY_PASSWORD`.
+`gradle bundleRelease -Pplay=true -PappVersionName=1.1.1 -PappVersionCode=11` مع متغيرات `NEWS_KEYSTORE_PATH` و`NEWS_STORE_PASSWORD` و`NEWS_KEY_ALIAS` و`NEWS_KEY_PASSWORD`.

@@ -6,4 +6,6 @@
     <color name="page">#F6F2EA</color>
     <color name="ink">#12202F</color>
     <color name="muted">#5B6B7D</color>
+    <!-- Behind the launcher icon: the deep navy of the icon artwork. -->
+    <color name="icon_bg">#000D2D</color>
 </resources>
